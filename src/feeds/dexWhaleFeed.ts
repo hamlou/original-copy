@@ -21,6 +21,11 @@ export interface DexFeedStats {
   rejectedRugCheck: number;
   polledWhalesCount: number;
   lastSwapTs: number;
+  pollRequests: number;
+  pollHttpErrors: number;
+  pollExceptions: number;
+  lastPollError: string;
+  lastPollTs: number;
 }
 
 export class DexWhaleFeed {
@@ -39,7 +44,14 @@ export class DexWhaleFeed {
     rejectedRugCheck: 0,
     polledWhalesCount: 0,
     lastSwapTs: 0,
+    pollRequests: 0,
+    pollHttpErrors: 0,
+    pollExceptions: 0,
+    lastPollError: "",
+    lastPollTs: 0,
   };
+
+  private lastPollWarningTs = 0;
 
   constructor(
     onSwap: (ev: DexSwapEvent) => void,
@@ -241,9 +253,18 @@ export class DexWhaleFeed {
     return emitted;
   }
 
+  private notePollIssue(message: string): void {
+    this.stats.lastPollError = message;
+    if (Date.now() - this.lastPollWarningTs >= 60_000) {
+      this.lastPollWarningTs = Date.now();
+      console.warn(`[DEX FEED] Helius poll issue: ${message}`);
+    }
+  }
+
   private async pollTrackedWhales(): Promise<void> {
     const whales = this.getTrackedWhales().slice(0, 8);
     this.stats.polledWhalesCount = whales.length;
+    this.stats.lastPollTs = Date.now();
     if (whales.length === 0) return;
 
     const batchSize = 4;
@@ -251,12 +272,24 @@ export class DexWhaleFeed {
       const batch = whales.slice(i, i + batchSize);
       await Promise.allSettled(
         batch.map(async (whale) => {
-          const url = `https://api.helius.xyz/v0/addresses/${whale}/transactions?api-key=${CONFIG.heliusApiKey}&type=SWAP&limit=5`;
-          const res = await fetch(url, { signal: AbortSignal.timeout(4500) });
-          if (!res.ok) return;
-          const txs: any = await res.json();
-          if (Array.isArray(txs) && txs.length > 0) {
-            await this.ingestHeliusPayload(txs);
+          try {
+            const url = `https://api.helius.xyz/v0/addresses/${whale}/transactions?api-key=${CONFIG.heliusApiKey}&type=SWAP&limit=5`;
+            const res = await fetch(url, { signal: AbortSignal.timeout(4500) });
+            this.stats.pollRequests++;
+            this.stats.lastPollTs = Date.now();
+            if (!res.ok) {
+              this.stats.pollHttpErrors++;
+              this.notePollIssue(`HTTP ${res.status} for wallet ${whale.slice(0, 8)}…`);
+              return;
+            }
+            const txs: any = await res.json();
+            if (Array.isArray(txs) && txs.length > 0) {
+              await this.ingestHeliusPayload(txs);
+            }
+          } catch (err) {
+            this.stats.pollExceptions++;
+            const errorName = err instanceof Error ? err.name : "UnknownError";
+            this.notePollIssue(`${errorName} for wallet ${whale.slice(0, 8)}…`);
           }
         })
       );
