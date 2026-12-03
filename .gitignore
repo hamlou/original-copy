@@ -1,0 +1,7 @@
+.env
+node_modules/
+dist/
+data/*.json
+data/*.jsonl
+data_backup_*/
+!data/custom_wallets.json

@@ -1,0 +1,5 @@
+{
+  "note": "Optional manual overrides. Paste Solana wallet addresses from GMGN/Cielo here. Hot-reloaded every 60s.",
+  "alwaysFollow": [],
+  "blacklist": []
+}
