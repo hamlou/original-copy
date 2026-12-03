@@ -30,6 +30,7 @@ export const CONFIG = {
   // Post-Graduation DEX Whale Module
   dexEnabled: bool("DEX_ENABLED", true),
   dexPollIntervalSec: num("DEX_POLL_INTERVAL_SEC", 15),
+  dexHeliusPollEnabled: bool("DEX_HELIUS_POLL_ENABLED", true),
   dexFeePct: num("DEX_FEE_PCT", 0.3),
 
   // RugCheck Pre-Trade Gate
