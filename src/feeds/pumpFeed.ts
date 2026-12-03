@@ -56,9 +56,14 @@ export class PumpFeed {
   }
 
   start(): void {
-    const urls = [...CONFIG.rpcWsUrls];
+    const configuredUrls = [...CONFIG.rpcWsUrls];
     if (CONFIG.heliusApiKey) {
-      urls.push(`wss://mainnet.helius-rpc.com/?api-key=${CONFIG.heliusApiKey}`);
+      configuredUrls.push(`wss://mainnet.helius-rpc.com/?api-key=${CONFIG.heliusApiKey}`);
+    }
+    // Avoid opening duplicate provider connections when RPC_WS_URLS contains repeats.
+    const urls = [...new Set(configuredUrls)];
+    if (urls.length !== configuredUrls.length) {
+      console.warn(`[PUMP FEED] Removed ${configuredUrls.length - urls.length} duplicate WebSocket URL(s).`);
     }
     this.stats.totalSockets = urls.length;
     urls.forEach((url, idx) => this.connectSocket(idx, url));
@@ -137,15 +142,18 @@ export class PumpFeed {
       if (events.length > 0) this.onEvents(slot, events);
     });
 
-    const reconnect = () => {
+    const reconnect = (code?: number, reason?: Buffer) => {
       this.liveSockets.delete(idx);
       this.stats.liveSockets = this.liveSockets.size;
       this.stats.reconnects++;
+      const safeReason = reason?.toString("utf8").replace(/[\\r\\n]/g, " ").slice(0, 120) || "no reason supplied";
+      console.warn(`[PUMP FEED #${idx}] Disconnected (code=${code ?? "unknown"}, reason=${safeReason}). Reconnecting...`);
       setTimeout(() => this.connectSocket(idx, url), 3000 + Math.random() * 2000);
     };
 
     ws.on("close", reconnect);
-    ws.on("error", () => {
+    ws.on("error", (err: Error) => {
+      console.warn(`[PUMP FEED #${idx}] WebSocket error: ${err.message}`);
       try {
         ws.terminate();
       } catch {}
