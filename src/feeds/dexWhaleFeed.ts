@@ -92,11 +92,13 @@ export class DexWhaleFeed {
   start(): void {
     if (!CONFIG.dexEnabled) return;
 
-    if (CONFIG.heliusApiKey) {
+    if (CONFIG.heliusApiKey && CONFIG.dexHeliusPollEnabled) {
       console.log(`[DEX FEED] Helius whale poller enabled (${CONFIG.dexPollIntervalSec}s) + POST /webhook/helius + RugCheck gate.`);
       setInterval(() => {
         void this.pollTrackedWhales();
       }, CONFIG.dexPollIntervalSec * 1000);
+    } else if (CONFIG.heliusApiKey) {
+      console.log("[DEX FEED] Helius wallet polling disabled by DEX_HELIUS_POLL_ENABLED=false; webhook + free DEX discovery remain available.");
     } else {
       console.log("[DEX FEED] Webhook POST /webhook/helius ready + RugCheck gate (add HELIUS_API_KEY for local polling).");
     }
