@@ -146,7 +146,7 @@ export class PumpFeed {
       this.liveSockets.delete(idx);
       this.stats.liveSockets = this.liveSockets.size;
       this.stats.reconnects++;
-      const safeReason = reason?.toString("utf8").replace(/[\\r\\n]/g, " ").slice(0, 120) || "no reason supplied";
+      const safeReason = reason?.toString("utf8").replace(/[\r\n]/g, " ").slice(0, 120) || "no reason supplied";
       console.warn(`[PUMP FEED #${idx}] Disconnected (code=${code ?? "unknown"}, reason=${safeReason}). Reconnecting...`);
       setTimeout(() => this.connectSocket(idx, url), 3000 + Math.random() * 2000);
     };
